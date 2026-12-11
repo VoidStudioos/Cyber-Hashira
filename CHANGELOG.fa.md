@@ -22,6 +22,12 @@
   - پنجره‌ی بومی WebView2، انتخاب خودکار پورت آزاد، آیکون اختصاصی و نصب یک‌کلیکی با `Install-Cyber-Hashira.bat`.
 - **تست‌ها:**
   - افزودن `tests/test_phases_3_4_5.py` (۱۲ از ۱۲ موفق) به همراه اجرای خودکار در CI.
+- **مدیریت ورک‌اسپیس، گزارش‌ساز یک‌کلیکی، گواهی CA پراکسی و فیکسچرهای ۲۶۰ ماژول:**
+  - `engine/workspaces.py`: مدیریت چند پروژه و ذخیره‌ی دائمی یافته‌ها در دیتابیس SQLite.
+  - `engine/report_builder.py`: خروجی یک‌کلیکی گزارش به فرمت‌های Markdown (آماده‌ی باگ‌بانتی)، HTML و SARIF v2.1.0.
+  - `engine/proxy_ca.py` و `engine/proxy.py`: تولید گواهی ریشه‌ی محلی (`/api/proxy/ca.crt`) و قابلیت رمزگشایی ترافیک HTTPS در پراکسی.
+  - `tests/fixtures/`: تکمیل فیکسچرهای گیت ششم (Regression Gate) برای تمام ۲۶۰ ماژول (۲۶۰ از ۲۶۰ PASS).
+  - افزودن `tests/test_workspaces_reports_ca.py`.
 
 ---
 

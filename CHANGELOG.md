@@ -23,6 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - WebView2 native desktop window (`pywebview`), automatic free-port selection, custom icon, and one-click `Install-Cyber-Hashira.bat`.
 - **Testing:**
   - Added `tests/test_phases_3_4_5.py` (12/12 PASS) and `tests/test_recon_discovery_engine.py` in CI.
+- **Workspaces, One-Click Reports, Proxy Root CA & 260/260 Regression Fixtures:**
+  - `engine/workspaces.py`: SQLite-backed multi-workspace scope and finding persistence.
+  - `engine/report_builder.py`: One-click HackerOne/Bugcrowd Markdown, HTML, and SARIF v2.1.0 report export.
+  - `engine/proxy_ca.py` & `engine/proxy.py`: Local Root CA certificate generation (`/api/proxy/ca.crt`) and toggleable HTTPS MITM inspection.
+  - `tests/fixtures/`: Added Gate 6 regression fixtures for all 260 modules (260/260 PASS across all 6 gates).
+  - Added `tests/test_workspaces_reports_ca.py`.
 
 ---
 

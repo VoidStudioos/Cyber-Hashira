@@ -26,7 +26,7 @@ MAX_BUFFER_SIZE = 500
 GLOBAL_PROXY_SERVER = None
 PROXY_THREAD = None
 PROXY_RUNNING = False
-PROXY_CONFIG = {"host": "127.0.0.1", "port": 8081}
+PROXY_CONFIG = {"host": "127.0.0.1", "port": 8081, "mitm_enabled": False}
 
 
 class HashiraProxyHandler(BaseHTTPRequestHandler):
@@ -68,7 +68,71 @@ class HashiraProxyHandler(BaseHTTPRequestHandler):
                 if len(TRAFFIC_BUFFER) > MAX_BUFFER_SIZE:
                     TRAFFIC_BUFFER.pop(0)
 
-            # Bi-directional stream forwarding
+            # Bi-directional stream forwarding or TLS MITM inspection
+            if PROXY_CONFIG.get("mitm_enabled"):
+                from engine.proxy_ca import get_host_cert_paths
+                cert_path, key_path = get_host_cert_paths(target_host)
+
+                srv_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                srv_ctx.load_cert_chain(certfile=str(cert_path), keyfile=str(key_path))
+                client_tls = srv_ctx.wrap_socket(self.connection, server_side=True)
+
+                cli_ctx = ssl.create_default_context()
+                upstream_tls = cli_ctx.wrap_socket(target_sock, server_hostname=target_host)
+
+                client_tls.settimeout(8)
+                upstream_tls.settimeout(8)
+
+                req_raw = client_tls.recv(65536)
+                if req_raw:
+                    upstream_tls.sendall(req_raw)
+                    resp_chunks = []
+                    while True:
+                        try:
+                            chunk = upstream_tls.recv(16384)
+                            if not chunk:
+                                break
+                            resp_chunks.append(chunk)
+                            client_tls.sendall(chunk)
+                            if len(chunk) < 16384:
+                                break
+                        except Exception:
+                            break
+
+                    resp_raw = b"".join(resp_chunks)
+                    req_text = req_raw.decode("utf-8", errors="replace")
+                    resp_text = resp_raw.decode("utf-8", errors="replace")
+                    first_line = req_text.splitlines()[0] if req_text else "GET /"
+                    parts = first_line.split(" ")
+                    dec_method = parts[0] if len(parts) > 0 else "GET"
+                    dec_path = parts[1] if len(parts) > 1 else "/"
+                    dec_status = 200
+                    if resp_text.startswith("HTTP/"):
+                        try:
+                            dec_status = int(resp_text.splitlines()[0].split(" ")[1])
+                        except Exception:
+                            pass
+
+                    dec_entry = {
+                        "id": str(uuid.uuid4())[:8],
+                        "timestamp": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                        "method": dec_method,
+                        "url": f"https://{target_host}{dec_path}",
+                        "host": target_host,
+                        "status_code": dec_status,
+                        "type": "HTTPS_DECRYPTED",
+                        "request_headers": {},
+                        "response_headers": {},
+                        "request_body": req_text[:4000],
+                        "response_body": resp_text[:8000],
+                        "elapsed_ms": round((time.perf_counter() - start_time) * 1000, 1),
+                    }
+                    with BUFFER_LOCK:
+                        TRAFFIC_BUFFER.append(dec_entry)
+                        if len(TRAFFIC_BUFFER) > MAX_BUFFER_SIZE:
+                            TRAFFIC_BUFFER.pop(0)
+                return
+
             conns = [self.connection, target_sock]
             while True:
                 rlist, _, xlist = select.select(conns, [], conns, 10)
@@ -208,24 +272,37 @@ class HashiraProxyHandler(BaseHTTPRequestHandler):
                 TRAFFIC_BUFFER.pop(0)
 
 
-def start_proxy(host: str = "127.0.0.1", port: int = 8081) -> bool:
+def start_proxy(host: str = "127.0.0.1", port: int = 8081, mitm_enabled: bool = False) -> bool:
     """Starts the inspection proxy listener in a background daemon thread."""
     global GLOBAL_PROXY_SERVER, PROXY_THREAD, PROXY_RUNNING, PROXY_CONFIG
     if PROXY_RUNNING:
+        PROXY_CONFIG["mitm_enabled"] = mitm_enabled
         return True
 
     try:
+        if mitm_enabled:
+            from engine.proxy_ca import ensure_root_ca
+            ensure_root_ca()
         GLOBAL_PROXY_SERVER = HTTPServer((host, port), HashiraProxyHandler)
         PROXY_THREAD = threading.Thread(target=GLOBAL_PROXY_SERVER.serve_forever, daemon=True)
         PROXY_THREAD.start()
         PROXY_RUNNING = True
-        PROXY_CONFIG = {"host": host, "port": port}
-        print(f"[+] Cyber Hashira Inspection Proxy active on {host}:{port}")
+        PROXY_CONFIG = {"host": host, "port": port, "mitm_enabled": mitm_enabled}
+        print(f"[+] Cyber Hashira Inspection Proxy active on {host}:{port} (MITM={mitm_enabled})")
         return True
     except Exception as e:
         print(f"[!] Failed to bind proxy server on {host}:{port}: {e}")
         PROXY_RUNNING = False
         return False
+
+
+def set_mitm_mode(enabled: bool) -> Dict[str, Any]:
+    """Toggles HTTPS MITM decryption mode and ensures Root CA exists when enabled."""
+    if enabled:
+        from engine.proxy_ca import ensure_root_ca
+        ensure_root_ca()
+    PROXY_CONFIG["mitm_enabled"] = bool(enabled)
+    return get_proxy_status()
 
 
 def stop_proxy():
@@ -247,6 +324,7 @@ def get_proxy_status() -> Dict[str, Any]:
         "running": PROXY_RUNNING,
         "host": PROXY_CONFIG["host"],
         "port": PROXY_CONFIG["port"],
+        "mitm_enabled": PROXY_CONFIG.get("mitm_enabled", False),
         "captured_count": len(TRAFFIC_BUFFER)
     }
 

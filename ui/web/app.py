@@ -186,6 +186,7 @@ try:
     from engine.proxy import (
         start_proxy,
         stop_proxy,
+        set_mitm_mode,
         get_proxy_status,
         get_traffic_history,
         clear_traffic_history
@@ -197,6 +198,9 @@ try:
     from engine.intruder import IntruderEngine
     from engine.net_scanner import NetworkPortScanner
     from engine.utils_studio import UtilityStudio
+    from engine.workspaces import WorkspaceManager
+    from engine.report_builder import BugBountyReportBuilder
+    from engine.proxy_ca import ensure_root_ca
     playbook_engine = PlaybookEngine()
     ai_engine = AICorrelationEngine()
     reporting_engine = EnterpriseReportingEngine()
@@ -210,6 +214,8 @@ try:
     intruder_engine = IntruderEngine()
     net_scanner = NetworkPortScanner()
     utils_studio = UtilityStudio()
+    workspace_manager = WorkspaceManager()
+    report_builder = BugBountyReportBuilder()
 except Exception as _eng_err:
     playbook_engine = None
     ai_engine = None
@@ -226,6 +232,10 @@ except Exception as _eng_err:
     intruder_engine = None
     net_scanner = None
     utils_studio = None
+    workspace_manager = None
+    report_builder = None
+    set_mitm_mode = None
+    ensure_root_ca = None
     start_proxy = None
     stop_proxy = None
     get_proxy_status = lambda: {"running": False, "captured_count": 0}
@@ -456,6 +466,29 @@ def api_proxy_clear():
     return jsonify({"success": True})
 
 
+@app.route("/api/proxy/mitm", methods=["POST"])
+def api_proxy_mitm():
+    """Toggles HTTPS MITM decryption mode on the local inspection proxy."""
+    data = request.get_json(force=True, silent=True) or {}
+    enabled = bool(data.get("enabled", True))
+    if not set_mitm_mode:
+        return jsonify({"error": "Proxy MITM control not available"}), 500
+    return jsonify({"success": True, "status": set_mitm_mode(enabled)})
+
+
+@app.route("/api/proxy/ca.crt", methods=["GET"])
+def api_proxy_ca_cert():
+    """Downloads the local Cyber Hashira Root CA certificate for browser HTTPS inspection."""
+    if not ensure_root_ca:
+        return jsonify({"error": "Proxy CA generator not available"}), 500
+    cert_path, _ = ensure_root_ca()
+    return app.response_class(
+        cert_path.read_bytes(),
+        mimetype="application/x-x509-ca-cert",
+        headers={"Content-Disposition": "attachment; filename=hashira-ca.crt"},
+    )
+
+
 # ---------------------------------------------------------------------------
 # Reconnaissance & Discovery API Endpoints
 # ---------------------------------------------------------------------------
@@ -536,7 +569,17 @@ def api_vuln_scan():
         return jsonify({"error": "Target URL is required"}), 400
     checks = data.get("checks")
     authorized_targets = data.get("authorized_targets")
-    return jsonify(vuln_scanner.scan(target_url=url, checks=checks, authorized_targets=authorized_targets))
+    res = vuln_scanner.scan(target_url=url, checks=checks, authorized_targets=authorized_targets)
+    if res.get("success") and workspace_manager and res.get("findings"):
+        for f in res["findings"]:
+            workspace_manager.add_finding(
+                source="vuln-auditor",
+                target=res.get("target", url),
+                title=f.get("type", "Web Finding"),
+                severity=f.get("severity", "MEDIUM"),
+                details=f,
+            )
+    return jsonify(res)
 
 
 @app.route("/api/intruder/run", methods=["POST"])
@@ -608,6 +651,91 @@ def api_utils_hash():
         return jsonify({"error": "Utility studio not available"}), 500
     data = request.get_json(force=True, silent=True) or {}
     return jsonify(utils_studio.analyze_hash(input_text=data.get("text", "")))
+
+
+# ---------------------------------------------------------------------------
+# Workspace Persistence & One-Click Bug Bounty Report Builder
+# ---------------------------------------------------------------------------
+
+@app.route("/api/workspaces", methods=["GET", "POST"])
+def api_workspaces():
+    """List workspaces or create a new engagement workspace."""
+    if not workspace_manager:
+        return jsonify({"error": "Workspace manager not available"}), 500
+    if request.method == "GET":
+        return jsonify({
+            "workspaces": workspace_manager.list_workspaces(),
+            "active": workspace_manager.get_active_workspace(),
+        })
+    data = request.get_json(force=True, silent=True) or {}
+    targets = data.get("authorized_targets", [])
+    if isinstance(targets, str):
+        targets = [t.strip() for t in targets.split(",") if t.strip()]
+    return jsonify(workspace_manager.create_workspace(
+        name=data.get("name", ""),
+        description=data.get("description", ""),
+        authorized_targets=targets,
+    ))
+
+
+@app.route("/api/workspaces/activate", methods=["POST"])
+def api_workspaces_activate():
+    """Switch active workspace."""
+    if not workspace_manager:
+        return jsonify({"error": "Workspace manager not available"}), 500
+    data = request.get_json(force=True, silent=True) or {}
+    return jsonify(workspace_manager.set_active_workspace(data.get("workspace_id", "")))
+
+
+@app.route("/api/workspaces/findings", methods=["GET", "POST"])
+def api_workspaces_findings():
+    """List or record findings in the active workspace."""
+    if not workspace_manager:
+        return jsonify({"error": "Workspace manager not available"}), 500
+    if request.method == "GET":
+        ws_id = request.args.get("workspace_id")
+        return jsonify({"findings": workspace_manager.list_findings(workspace_id=ws_id)})
+    data = request.get_json(force=True, silent=True) or {}
+    finding = workspace_manager.add_finding(
+        source=data.get("source", "manual"),
+        target=data.get("target", "localhost"),
+        title=data.get("title", "Manual Security Observation"),
+        severity=data.get("severity", "MEDIUM"),
+        details=data.get("details", {}),
+        workspace_id=data.get("workspace_id"),
+    )
+    return jsonify({"success": True, "finding": finding})
+
+
+@app.route("/api/workspaces/findings/clear", methods=["POST"])
+def api_workspaces_findings_clear():
+    """Clear findings in the active workspace."""
+    if not workspace_manager:
+        return jsonify({"error": "Workspace manager not available"}), 500
+    data = request.get_json(force=True, silent=True) or {}
+    deleted = workspace_manager.clear_findings(workspace_id=data.get("workspace_id"))
+    return jsonify({"success": True, "deleted": deleted})
+
+
+@app.route("/api/reports/export", methods=["POST"])
+def api_reports_export():
+    """Export active workspace findings to Markdown, HTML, or SARIF v2.1.0."""
+    if not workspace_manager or not report_builder:
+        return jsonify({"error": "Reporting subsystem not available"}), 500
+    data = request.get_json(force=True, silent=True) or {}
+    fmt = (data.get("format") or "markdown").lower().strip()
+    ws = workspace_manager.get_active_workspace()
+    findings = data.get("findings") or workspace_manager.list_findings(workspace_id=ws["id"])
+    target = data.get("target") or (ws["authorized_targets"][0] if ws["authorized_targets"] else "localhost")
+
+    if fmt == "sarif":
+        content = json.dumps(report_builder.to_sarif(ws["name"], target, findings), indent=2, ensure_ascii=False)
+        return jsonify({"success": True, "format": "sarif", "filename": f"hashira-{ws['id']}.sarif.json", "content": content})
+    if fmt == "html":
+        content = report_builder.to_html(ws["name"], target, findings)
+        return jsonify({"success": True, "format": "html", "filename": f"hashira-{ws['id']}.html", "content": content})
+    content = report_builder.to_markdown(ws["name"], target, findings)
+    return jsonify({"success": True, "format": "markdown", "filename": f"hashira-{ws['id']}.md", "content": content})
 
 
 # ---------------------------------------------------------------------------
