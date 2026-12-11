@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.0] - 2026-12-11
+
+### 🚀 Added
+- **Phase 3 — Web Vulnerability Auditor & Intruder (`engine/vuln_scanner.py`, `engine/intruder.py`):**
+  - Safe, ScopeGuard-enforced parameter checks for Reflected XSS canaries, SQLi error signatures, SSRF sinks, IDOR differentials, and CSRF/SameSite posture.
+  - Concurrent `§FUZZ§` Intruder engine with built-in and custom wordlists.
+- **Phase 4 — Network Port Scanner, Banner Grabber & TLS Inspector (`engine/net_scanner.py`):**
+  - Multi-threaded TCP port scanner, non-intrusive service banner reader, and SSL/TLS certificate & cipher suite inspector (`python hashira.py portscan`).
+- **Phase 5 — Bug Bounty Utility Studio (`engine/utils_studio.py`):**
+  - Offline Base64, Base64URL, URL, Hex, and HTML Entities encoder/decoder.
+  - Offline JWT decoder and security posture auditor (`alg=none`, `exp`, `kid`, `jwk/jku`).
+  - Cryptographic hash generator (MD5, SHA-1, SHA-256, SHA-512) and hash format identifier.
+- **Native Windows Desktop & Automated Installer:**
+  - WebView2 native desktop window (`pywebview`), automatic free-port selection, custom icon, and one-click `Install-Cyber-Hashira.bat`.
+- **Testing:**
+  - Added `tests/test_phases_3_4_5.py` (12/12 PASS) and `tests/test_recon_discovery_engine.py` in CI.
+
+---
+
 ## [1.3.0] - 2026-11-22
 
 ### 🚀 Added

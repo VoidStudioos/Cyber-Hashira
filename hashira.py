@@ -488,6 +488,50 @@ def cmd_fingerprint(args):
         print(f"  {status} {h['header']}: {h['value'] if h['value'] else h['description']}")
 
 
+def cmd_vulnscan(args):
+    """Run safe web vulnerability audit (XSS, SQLi, SSRF, IDOR, CSRF)."""
+    from engine.vuln_scanner import WebVulnScanner
+    scanner = WebVulnScanner()
+    print("=" * 70)
+    print("🛡️  CYBER HASHIRA — Web Vulnerability Auditor (Phase 3)")
+    print("=" * 70)
+    res = scanner.scan(target_url=args.target)
+    if not res.get("success"):
+        print(f"[!] Scan blocked/failed: {res.get('error')}")
+        sys.exit(1)
+    print(f"[+] Completed in {res['elapsed_seconds']}s — Findings: {res['findings_count']}")
+    for f in res["findings"]:
+        print(f"  [{f['severity']}] {f['type']} (param={f['parameter']}): {f['evidence']}")
+
+
+def cmd_portscan(args):
+    """Run TCP port scanner, banner grabber, and TLS inspector."""
+    from engine.net_scanner import NetworkPortScanner
+    scanner = NetworkPortScanner()
+    print("=" * 70)
+    print("🌐 CYBER HASHIRA — Network Port & TLS Scanner (Phase 4)")
+    print("=" * 70)
+    res = scanner.scan(target=args.target, ports_spec=args.ports, threads=args.threads)
+    if not res.get("success"):
+        print(f"[!] Port scan blocked/failed: {res.get('error')}")
+        sys.exit(1)
+    print(f"[+] Host: {res['target']} ({res['resolved_ip']}) | Open: {res['open_count']}/{res['ports_scanned']} in {res['elapsed_seconds']}s")
+    for p in res["open_ports"]:
+        print(f"  {p['port']}/tcp  OPEN  {p['service']:<18} {p['banner']}")
+    if res.get("tls_inspection") and res["tls_inspection"].get("tls_enabled"):
+        tls = res["tls_inspection"]
+        print(f"\n--- TLS Inspection ---")
+        print(f"  Protocol: {tls.get('protocol')} | Cipher: {tls.get('cipher')} | Subject: {tls.get('subject_cn')}")
+
+
+def cmd_jwt(args):
+    """Inspect and audit a JWT offline."""
+    from engine.utils_studio import UtilityStudio
+    studio = UtilityStudio()
+    res = studio.inspect_jwt(args.token)
+    print(json.dumps(res, indent=2, ensure_ascii=False))
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Cyber Hashira — Master Security Platform Launcher (Windows & Linux)",
@@ -518,6 +562,23 @@ def main():
     p_fp = subparsers.add_parser("fingerprint", help="Identify technologies, frameworks, and security headers")
     p_fp.add_argument("--target", required=True, help="Target URL (e.g. https://target.corp)")
     p_fp.set_defaults(func=cmd_fingerprint)
+
+    # VulnScan
+    p_vs = subparsers.add_parser("vulnscan", help="Run safe web vulnerability audit (XSS, SQLi, SSRF, IDOR, CSRF)")
+    p_vs.add_argument("--target", required=True, help="Target URL with query parameters or forms")
+    p_vs.set_defaults(func=cmd_vulnscan)
+
+    # PortScan
+    p_ps = subparsers.add_parser("portscan", help="Fast TCP port scanner, banner grabber & TLS inspector")
+    p_ps.add_argument("--target", required=True, help="Target host or IP")
+    p_ps.add_argument("--ports", default=None, help="Port spec (e.g. 22,80,443,8000-8010)")
+    p_ps.add_argument("--threads", type=int, default=30, help="Concurrent threads (default: 30)")
+    p_ps.set_defaults(func=cmd_portscan)
+
+    # JWT
+    p_jwt = subparsers.add_parser("jwt", help="Decode and audit a JWT token offline")
+    p_jwt.add_argument("--token", required=True, help="JWT string")
+    p_jwt.set_defaults(func=cmd_jwt)
 
     # Web
     p_web = subparsers.add_parser("web", help="Start the Web Dashboard UI (Flask)")

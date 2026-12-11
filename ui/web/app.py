@@ -193,6 +193,10 @@ try:
     from engine.crawler import WebCrawler
     from engine.fuzzer import EndpointFuzzer
     from engine.fingerprint import TechFingerprinter
+    from engine.vuln_scanner import WebVulnScanner
+    from engine.intruder import IntruderEngine
+    from engine.net_scanner import NetworkPortScanner
+    from engine.utils_studio import UtilityStudio
     playbook_engine = PlaybookEngine()
     ai_engine = AICorrelationEngine()
     reporting_engine = EnterpriseReportingEngine()
@@ -202,6 +206,10 @@ try:
     crawler_engine = WebCrawler()
     fuzzer_engine = EndpointFuzzer()
     fingerprint_engine = TechFingerprinter()
+    vuln_scanner = WebVulnScanner()
+    intruder_engine = IntruderEngine()
+    net_scanner = NetworkPortScanner()
+    utils_studio = UtilityStudio()
 except Exception as _eng_err:
     playbook_engine = None
     ai_engine = None
@@ -214,6 +222,10 @@ except Exception as _eng_err:
     crawler_engine = None
     fuzzer_engine = None
     fingerprint_engine = None
+    vuln_scanner = None
+    intruder_engine = None
+    net_scanner = None
+    utils_studio = None
     start_proxy = None
     stop_proxy = None
     get_proxy_status = lambda: {"running": False, "captured_count": 0}
@@ -507,6 +519,95 @@ def api_recon_fingerprint():
         authorized_targets=authorized_targets
     )
     return jsonify(result)
+
+
+# ---------------------------------------------------------------------------
+# Phase 3, 4 & 5: Vuln Auditor, Intruder, Network Scanner & Utility Studio
+# ---------------------------------------------------------------------------
+
+@app.route("/api/vuln/scan", methods=["POST"])
+def api_vuln_scan():
+    """Runs non-destructive web vulnerability audit (XSS, SQLi, SSRF, IDOR, CSRF)."""
+    if not vuln_scanner:
+        return jsonify({"error": "Vulnerability scanner not available"}), 500
+    data = request.get_json(force=True, silent=True) or {}
+    url = data.get("url", "").strip()
+    if not url:
+        return jsonify({"error": "Target URL is required"}), 400
+    checks = data.get("checks")
+    authorized_targets = data.get("authorized_targets")
+    return jsonify(vuln_scanner.scan(target_url=url, checks=checks, authorized_targets=authorized_targets))
+
+
+@app.route("/api/intruder/run", methods=["POST"])
+def api_intruder_run():
+    """Runs parameter fuzzer against marked §FUZZ§ position."""
+    if not intruder_engine:
+        return jsonify({"error": "Intruder engine not available"}), 500
+    data = request.get_json(force=True, silent=True) or {}
+    url = data.get("url", "").strip()
+    if not url:
+        return jsonify({"error": "Target URL is required"}), 400
+    return jsonify(intruder_engine.attack(
+        method=data.get("method", "GET"),
+        url=url,
+        headers=data.get("headers", {}),
+        body=data.get("body", ""),
+        payloads=data.get("payloads"),
+        wordlist_name=data.get("wordlist_name", "boundary-values"),
+        threads=int(data.get("threads", 8)),
+        authorized_targets=data.get("authorized_targets"),
+    ))
+
+
+@app.route("/api/network/scan", methods=["POST"])
+def api_network_scan():
+    """Runs TCP port scan, banner grabbing, and TLS inspection."""
+    if not net_scanner:
+        return jsonify({"error": "Network scanner not available"}), 500
+    data = request.get_json(force=True, silent=True) or {}
+    target = data.get("target", "").strip()
+    if not target:
+        return jsonify({"error": "Target host or IP is required"}), 400
+    return jsonify(net_scanner.scan(
+        target=target,
+        ports_spec=data.get("ports"),
+        threads=int(data.get("threads", 30)),
+        grab_banners=bool(data.get("grab_banners", True)),
+        check_tls=bool(data.get("check_tls", True)),
+        authorized_targets=data.get("authorized_targets"),
+    ))
+
+
+@app.route("/api/utils/transform", methods=["POST"])
+def api_utils_transform():
+    """Offline Base64, URL, Hex, HTML encoder/decoder."""
+    if not utils_studio:
+        return jsonify({"error": "Utility studio not available"}), 500
+    data = request.get_json(force=True, silent=True) or {}
+    return jsonify(utils_studio.transform(
+        text=data.get("text", ""),
+        mode=data.get("mode", "base64"),
+        operation=data.get("operation", "encode"),
+    ))
+
+
+@app.route("/api/utils/jwt", methods=["POST"])
+def api_utils_jwt():
+    """Offline JWT decoder and security posture auditor."""
+    if not utils_studio:
+        return jsonify({"error": "Utility studio not available"}), 500
+    data = request.get_json(force=True, silent=True) or {}
+    return jsonify(utils_studio.inspect_jwt(token=data.get("token", "")))
+
+
+@app.route("/api/utils/hash", methods=["POST"])
+def api_utils_hash():
+    """Offline hash generator and format identifier."""
+    if not utils_studio:
+        return jsonify({"error": "Utility studio not available"}), 500
+    data = request.get_json(force=True, silent=True) or {}
+    return jsonify(utils_studio.analyze_hash(input_text=data.get("text", "")))
 
 
 # ---------------------------------------------------------------------------

@@ -965,6 +965,18 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
             <span id="tab-recon-label">Recon & Discovery Studio</span>
         </button>
+        <button class="tab-btn" onclick="switchTab('vuln', this)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            <span id="tab-vuln-label">Vuln & Intruder</span>
+        </button>
+        <button class="tab-btn" onclick="switchTab('network', this)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2"></rect><rect x="2" y="14" width="20" height="8" rx="2"></rect></svg>
+            <span id="tab-network-label">Network & Ports</span>
+        </button>
+        <button class="tab-btn" onclick="switchTab('utils', this)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+            <span id="tab-utils-label">Utility & JWT Studio</span>
+        </button>
         <button class="tab-btn" onclick="switchTab('chains', this)">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
             <span id="tab-chains-label">Red-Team Attack Chains</span>
@@ -1366,6 +1378,149 @@ Accept: application/json</textarea>
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- Tab: Phase 3 - Vuln Auditor & Intruder -->
+        <div id="tab-vuln" class="tab-panel">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+                <div>
+                    <h2 style="font-size: 18px; font-weight: 700; color: #ffffff;">🛡️ Web Vulnerability Auditor & Intruder</h2>
+                    <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">Safe ScopeGuard-enforced XSS, SQLi, SSRF, IDOR, CSRF auditor and §FUZZ§ parameter fuzzer.</p>
+                </div>
+                <div style="display: flex; gap: 8px; background: rgba(0,0,0,0.3); padding: 4px; border-radius: 8px; border: 1px solid var(--border-glass);">
+                    <button class="subtab-pill active" id="vuln-subtab-auditor" onclick="switchVulnSubtab('auditor')">🛡️ Vuln Auditor</button>
+                    <button class="subtab-pill" id="vuln-subtab-intruder" onclick="switchVulnSubtab('intruder')">⚡ Intruder (§FUZZ§)</button>
+                </div>
+            </div>
+
+            <div id="vuln-view-auditor">
+                <div style="background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: 12px; padding: 16px; margin-bottom: 16px;">
+                    <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;">
+                        <div style="flex: 1; min-width: 260px;">
+                            <label style="font-size: 11px; text-transform: uppercase; color: var(--text-dim); font-weight: 700; display: block; margin-bottom: 6px;">Target URL (with parameters or forms)</label>
+                            <input type="text" id="vuln-target-url" class="form-input" placeholder="http://127.0.0.1:8080/search?q=test&id=1" style="width: 100%; font-family: var(--font-mono); font-size: 13px;">
+                        </div>
+                        <button class="btn btn-cyan" id="btn-run-vuln" onclick="runVulnAudit()" style="height: 42px; padding: 0 20px;">Run Safe Audit</button>
+                    </div>
+                </div>
+                <div id="vuln-results-box" style="display: none; background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: 12px; padding: 16px;">
+                    <h3 style="font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 12px;">Findings (<span id="vuln-findings-count">0</span>)</h3>
+                    <div id="vuln-findings-list" style="display: flex; flex-direction: column; gap: 10px;"></div>
+                </div>
+            </div>
+
+            <div id="vuln-view-intruder" style="display: none;">
+                <div style="background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: 12px; padding: 16px; margin-bottom: 16px;">
+                    <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px;">
+                        <div style="width: 110px;">
+                            <label style="font-size: 11px; text-transform: uppercase; color: var(--text-dim); font-weight: 700; display: block; margin-bottom: 6px;">Method</label>
+                            <select id="intruder-method" class="form-input" style="width: 100%;"><option>GET</option><option>POST</option><option>PUT</option></select>
+                        </div>
+                        <div style="flex: 1; min-width: 260px;">
+                            <label style="font-size: 11px; text-transform: uppercase; color: var(--text-dim); font-weight: 700; display: block; margin-bottom: 6px;">Target URL (mark position with §FUZZ§)</label>
+                            <input type="text" id="intruder-url" class="form-input" placeholder="http://127.0.0.1:8080/api/item?id=§FUZZ§" style="width: 100%; font-family: var(--font-mono); font-size: 13px;">
+                        </div>
+                        <div style="width: 180px;">
+                            <label style="font-size: 11px; text-transform: uppercase; color: var(--text-dim); font-weight: 700; display: block; margin-bottom: 6px;">Wordlist</label>
+                            <select id="intruder-wordlist" class="form-input" style="width: 100%;">
+                                <option value="boundary-values">Boundary Values</option>
+                                <option value="http-methods-paths">Common Endpoints</option>
+                                <option value="common-roles">Role Names</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-purple" id="btn-run-intruder" onclick="runIntruder()" style="height: 42px; padding: 0 20px;">Launch Intruder</button>
+                    </div>
+                    <textarea id="intruder-custom-payloads" class="code-editor-area" style="min-height: 70px; width: 100%;" placeholder="Optional custom payloads (one per line). Leave empty to use selected built-in wordlist."></textarea>
+                </div>
+                <div id="intruder-results-box" style="display: none; background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: 12px; padding: 16px;">
+                    <h3 style="font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 12px;">Intruder Results (<span id="intruder-count">0</span> probes)</h3>
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead><tr><th>#</th><th>PAYLOAD</th><th>STATUS</th><th>LENGTH</th><th>WORDS</th><th>LATENCY</th></tr></thead>
+                            <tbody id="intruder-results-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Phase 4 - Network Port & TLS Scanner -->
+        <div id="tab-network" class="tab-panel">
+            <div style="margin-bottom: 16px;">
+                <h2 style="font-size: 18px; font-weight: 700; color: #ffffff;">🌐 Network Port Scanner, Banner Grabber & TLS Inspector</h2>
+                <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">High-speed TCP port scanner, service banner reader, and SSL/TLS certificate auditor.</p>
+            </div>
+            <div style="background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: 12px; padding: 16px; margin-bottom: 16px;">
+                <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;">
+                    <div style="flex: 2; min-width: 220px;">
+                        <label style="font-size: 11px; text-transform: uppercase; color: var(--text-dim); font-weight: 700; display: block; margin-bottom: 6px;">Target Host / IP</label>
+                        <input type="text" id="net-target-host" class="form-input" placeholder="127.0.0.1" style="width: 100%; font-family: var(--font-mono); font-size: 13px;">
+                    </div>
+                    <div style="flex: 1; min-width: 180px;">
+                        <label style="font-size: 11px; text-transform: uppercase; color: var(--text-dim); font-weight: 700; display: block; margin-bottom: 6px;">Ports (optional, e.g. 22,80,443,8000-8090)</label>
+                        <input type="text" id="net-ports-spec" class="form-input" placeholder="Top 40 Security Ports" style="width: 100%; font-family: var(--font-mono); font-size: 13px;">
+                    </div>
+                    <button class="btn btn-emerald" id="btn-run-netscan" onclick="runNetworkScan()" style="height: 42px; padding: 0 20px;">Start Port Scan</button>
+                </div>
+            </div>
+            <div id="net-results-box" style="display: none; background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: 12px; padding: 16px;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 12px;">
+                    <h3 style="font-size: 14px; font-weight: 700; color: #fff;">Open Ports (<span id="net-open-count">0</span>)</h3>
+                    <span id="net-scan-meta" style="font-size: 12px; color: var(--text-dim); font-family: var(--font-mono);"></span>
+                </div>
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead><tr><th>PORT</th><th>STATE</th><th>SERVICE</th><th>LATENCY</th><th>BANNER</th></tr></thead>
+                        <tbody id="net-results-tbody"></tbody>
+                    </table>
+                </div>
+                <div id="net-tls-box" style="display: none; margin-top: 16px; padding: 12px; background: rgba(0,0,0,0.25); border-radius: 8px; font-family: var(--font-mono); font-size: 12px;"></div>
+            </div>
+        </div>
+
+        <!-- Tab: Phase 5 - Utility & JWT Studio -->
+        <div id="tab-utils" class="tab-panel">
+            <div style="margin-bottom: 16px;">
+                <h2 style="font-size: 18px; font-weight: 700; color: #ffffff;">🧰 Bug Bounty Utility Studio (Decoder / JWT / Hash)</h2>
+                <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">100% offline encoder/decoder, JWT security posture inspector, and hash analyzer.</p>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                <!-- Encoder / Decoder -->
+                <div style="background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: 12px; padding: 16px;">
+                    <h3 style="font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 10px;">Encoder / Decoder</h3>
+                    <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                        <select id="util-mode" class="form-input" style="flex: 1;">
+                            <option value="base64">Base64</option>
+                            <option value="base64url">Base64URL</option>
+                            <option value="url">URL Encode/Decode</option>
+                            <option value="hex">Hex</option>
+                            <option value="html">HTML Entities</option>
+                        </select>
+                        <button class="btn btn-cyan" onclick="runUtilTransform('encode')">Encode</button>
+                        <button class="btn btn-purple" onclick="runUtilTransform('decode')">Decode</button>
+                    </div>
+                    <textarea id="util-input" class="code-editor-area" style="min-height: 90px; width: 100%; margin-bottom: 8px;" placeholder="Input text..."></textarea>
+                    <textarea id="util-output" class="code-editor-area" style="min-height: 90px; width: 100%;" readonly placeholder="Output..."></textarea>
+                </div>
+
+                <!-- JWT Inspector -->
+                <div style="background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: 12px; padding: 16px;">
+                    <h3 style="font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 10px;">JWT Security Inspector</h3>
+                    <textarea id="jwt-input" class="code-editor-area" style="min-height: 70px; width: 100%; margin-bottom: 8px;" placeholder="Paste JWT token (eyJ...)"></textarea>
+                    <button class="btn btn-emerald" onclick="runJwtInspect()" style="margin-bottom: 10px;">Decode & Audit JWT</button>
+                    <pre id="jwt-output" style="background: rgba(0,0,0,0.3); padding: 10px; border-radius: 8px; font-size: 11px; max-height: 160px; overflow-y: auto; color: #67e8f9;">Waiting for JWT input...</pre>
+                </div>
+            </div>
+
+            <!-- Hash Analyzer -->
+            <div style="background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: 12px; padding: 16px; margin-top: 16px;">
+                <h3 style="font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 10px;">Hash Generator & Format Identifier</h3>
+                <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                    <input type="text" id="hash-input" class="form-input" placeholder="Enter plaintext to hash or paste a hash to identify..." style="flex: 1; font-family: var(--font-mono);">
+                    <button class="btn btn-cyan" onclick="runHashAnalyze()">Analyze / Compute</button>
+                </div>
+                <pre id="hash-output" style="background: rgba(0,0,0,0.3); padding: 10px; border-radius: 8px; font-size: 11px; color: #cbd5e1; overflow-x: auto;">Ready.</pre>
             </div>
         </div>
 
@@ -2697,6 +2852,158 @@ Accept: application/json</textarea>
             }
             switchRepeaterView('repeater');
             logConsole(`Target URL ${targetUrl} loaded into Repeater.`, 'green');
+        }
+
+        // -------------------------------------------------------------
+        // Phase 3, 4 & 5: Vuln Auditor, Intruder, Network Scanner, Utils
+        // -------------------------------------------------------------
+        function switchVulnSubtab(name) {
+            document.getElementById('vuln-subtab-auditor').classList.toggle('active', name === 'auditor');
+            document.getElementById('vuln-subtab-intruder').classList.toggle('active', name === 'intruder');
+            document.getElementById('vuln-view-auditor').style.display = name === 'auditor' ? 'block' : 'none';
+            document.getElementById('vuln-view-intruder').style.display = name === 'intruder' ? 'block' : 'none';
+        }
+
+        async function runVulnAudit() {
+            const url = document.getElementById('vuln-target-url').value.trim();
+            if (!url) return alert('Please enter a target URL.');
+            const btn = document.getElementById('btn-run-vuln');
+            btn.disabled = true;
+            btn.innerText = 'Auditing...';
+            try {
+                const res = await fetch('/api/vuln/scan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': activeCsrfToken },
+                    body: JSON.stringify({ url })
+                });
+                const data = await res.json();
+                if (!data.success) return alert(data.error || 'Audit blocked/failed.');
+                document.getElementById('vuln-results-box').style.display = 'block';
+                document.getElementById('vuln-findings-count').innerText = data.findings_count || 0;
+                const list = document.getElementById('vuln-findings-list');
+                list.innerHTML = '';
+                if (!data.findings.length) {
+                    list.innerHTML = '<div style="color: #10b981;">No issues detected by non-destructive checks.</div>';
+                } else {
+                    data.findings.forEach(f => {
+                        const div = document.createElement('div');
+                        div.style.cssText = 'padding: 10px; background: rgba(255,255,255,0.03); border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);';
+                        div.innerHTML = `<div style="display:flex;justify-content:space-between;"><strong style="color:#fff;">${f.type}</strong><span class="badge badge-red">${f.severity}</span></div>
+                            <div style="font-size:12px;color:#67e8f9;margin-top:4px;">Param: ${f.parameter}</div>
+                            <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">${f.evidence}</div>
+                            <div style="font-size:11px;color:#10b981;margin-top:4px;">Fix: ${f.remediation}</div>`;
+                        list.appendChild(div);
+                    });
+                }
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Run Safe Audit';
+            }
+        }
+
+        async function runIntruder() {
+            const url = document.getElementById('intruder-url').value.trim();
+            if (!url) return alert('Please enter a target URL.');
+            const method = document.getElementById('intruder-method').value;
+            const wordlist_name = document.getElementById('intruder-wordlist').value;
+            const rawPayloads = document.getElementById('intruder-custom-payloads').value.trim();
+            const payloads = rawPayloads ? rawPayloads.split('\n').map(s => s.trim()).filter(Boolean) : null;
+            const btn = document.getElementById('btn-run-intruder');
+            btn.disabled = true;
+            btn.innerText = 'Fuzzing...';
+            try {
+                const res = await fetch('/api/intruder/run', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': activeCsrfToken },
+                    body: JSON.stringify({ method, url, wordlist_name, payloads })
+                });
+                const data = await res.json();
+                if (!data.success) return alert(data.error || 'Intruder blocked/failed.');
+                document.getElementById('intruder-results-box').style.display = 'block';
+                document.getElementById('intruder-count').innerText = data.probes_count || 0;
+                const tbody = document.getElementById('intruder-results-tbody');
+                tbody.innerHTML = '';
+                (data.results || []).forEach(r => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `<td>${r.index}</td><td style="font-family:var(--font-mono);color:#67e8f9;">${r.payload}</td><td>${r.status_code}</td><td>${r.content_length} b</td><td>${r.words}</td><td>${r.elapsed_ms}ms</td>`;
+                    tbody.appendChild(tr);
+                });
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Launch Intruder';
+            }
+        }
+
+        async function runNetworkScan() {
+            const target = document.getElementById('net-target-host').value.trim();
+            if (!target) return alert('Please enter a target host or IP.');
+            const ports = document.getElementById('net-ports-spec').value.trim() || null;
+            const btn = document.getElementById('btn-run-netscan');
+            btn.disabled = true;
+            btn.innerText = 'Scanning...';
+            try {
+                const res = await fetch('/api/network/scan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': activeCsrfToken },
+                    body: JSON.stringify({ target, ports })
+                });
+                const data = await res.json();
+                if (!data.success) return alert(data.error || 'Scan blocked/failed.');
+                document.getElementById('net-results-box').style.display = 'block';
+                document.getElementById('net-open-count').innerText = data.open_count || 0;
+                document.getElementById('net-scan-meta').innerText = `${data.resolved_ip} • ${data.ports_scanned} ports in ${data.elapsed_seconds}s`;
+                const tbody = document.getElementById('net-results-tbody');
+                tbody.innerHTML = '';
+                (data.open_ports || []).forEach(p => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `<td style="font-family:var(--font-mono);color:#10b981;">${p.port}/tcp</td><td>${p.state}</td><td>${p.service}</td><td>${p.latency_ms}ms</td><td style="font-family:var(--font-mono);font-size:11px;">${p.banner || '-'}</td>`;
+                    tbody.appendChild(tr);
+                });
+                const tlsBox = document.getElementById('net-tls-box');
+                if (data.tls_inspection && data.tls_inspection.tls_enabled) {
+                    tlsBox.style.display = 'block';
+                    tlsBox.innerText = 'TLS: ' + JSON.stringify(data.tls_inspection, null, 2);
+                } else {
+                    tlsBox.style.display = 'none';
+                }
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Start Port Scan';
+            }
+        }
+
+        async function runUtilTransform(operation) {
+            const text = document.getElementById('util-input').value;
+            const mode = document.getElementById('util-mode').value;
+            const res = await fetch('/api/utils/transform', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': activeCsrfToken },
+                body: JSON.stringify({ text, mode, operation })
+            });
+            const data = await res.json();
+            document.getElementById('util-output').value = data.success ? data.output : ('Error: ' + data.error);
+        }
+
+        async function runJwtInspect() {
+            const token = document.getElementById('jwt-input').value.trim();
+            const res = await fetch('/api/utils/jwt', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': activeCsrfToken },
+                body: JSON.stringify({ token })
+            });
+            const data = await res.json();
+            document.getElementById('jwt-output').innerText = JSON.stringify(data, null, 2);
+        }
+
+        async function runHashAnalyze() {
+            const text = document.getElementById('hash-input').value;
+            const res = await fetch('/api/utils/hash', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': activeCsrfToken },
+                body: JSON.stringify({ text })
+            });
+            const data = await res.json();
+            document.getElementById('hash-output').innerText = JSON.stringify(data, null, 2);
         }
 
         // Initialize

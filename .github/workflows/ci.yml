@@ -91,5 +91,7 @@ jobs:
           python tests/test_attack_chain_integration.py
           python tests/test_bug_bounty_suite.py
           python tests/test_repeater_proxy_engine.py
+          python tests/test_recon_discovery_engine.py
+          python tests/test_phases_3_4_5.py
           python tests/test_reporting_engine.py
           python tests/test_all_modules_matrix.py

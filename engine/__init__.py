@@ -13,6 +13,10 @@ from .proxy import start_proxy, stop_proxy, get_proxy_status, get_traffic_histor
 from .crawler import WebCrawler
 from .fuzzer import EndpointFuzzer
 from .fingerprint import TechFingerprinter
+from .vuln_scanner import WebVulnScanner
+from .intruder import IntruderEngine
+from .net_scanner import NetworkPortScanner
+from .utils_studio import UtilityStudio
 
 __all__ = [
     "PlaybookEngine",
@@ -36,4 +40,8 @@ __all__ = [
     "WebCrawler",
     "EndpointFuzzer",
     "TechFingerprinter",
+    "WebVulnScanner",
+    "IntruderEngine",
+    "NetworkPortScanner",
+    "UtilityStudio",
 ]
