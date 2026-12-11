@@ -114,6 +114,16 @@ def cmd_tui(args):
         print("\n[*] TUI exited.")
 
 
+def find_available_port(start_port: int = 8080, max_attempts: int = 30) -> int:
+    """Finds the first available TCP port on localhost."""
+    import socket
+    for p in range(start_port, start_port + max_attempts):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            if s.connect_ex(("127.0.0.1", p)) != 0:
+                return p
+    return start_port
+
+
 def cmd_desktop(args):
     """Launch the dedicated Cyber Hashira Desktop Workstation Window."""
     print("=" * 70)
@@ -129,76 +139,86 @@ def cmd_desktop(args):
             print(f"[!] Tauri run error: {e}")
         return
 
-    # Native Dedicated Desktop Window Mode (Edge/Chrome Standalone App Mode)
     import threading
     import time
     import webbrowser
 
-    app_script = REPO_ROOT / "ui" / "web" / "app.py"
-    port = getattr(args, "port", 8080)
+    # Automatically find an available port to prevent bind collisions
+    requested_port = getattr(args, "port", None)
+    if not requested_port or requested_port == 8080:
+        port = find_available_port(8080)
+    else:
+        port = requested_port
     url = f"http://127.0.0.1:{port}"
 
-    # Start Flask web server in a separate background process
+    # For seamless desktop experience, allow direct dashboard access
+    os.environ["HASHIRA_NO_AUTH"] = "1"
+
+    # Start Flask backend server in daemon thread
     print(f"[*] Starting local backend daemon on {url}...")
-    proc = None
-    if getattr(sys, "frozen", False):
-        sys.path.insert(0, str(REPO_ROOT / "ui" / "web"))
-        sys.path.insert(0, str(REPO_ROOT))
-        try:
-            from ui.web.app import app
-            server_thread = threading.Thread(
-                target=lambda: app.run(host="127.0.0.1", port=port, debug=False),
-                daemon=True
-            )
-            server_thread.start()
-            time.sleep(1.5)
-        except Exception as e:
-            print(f"[!] Frozen desktop server start error: {e}")
-    else:
-        proc = subprocess.Popen([sys.executable, str(app_script)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        time.sleep(1.8)
-
-    # Search for standalone desktop application runners
-    edge_paths = [
-        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-    ]
-    chrome_paths = [
-        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-    ]
-
-    browser_bin = None
-    for p in edge_paths + chrome_paths:
-        if os.path.isfile(p):
-            browser_bin = p
-            break
-
-    profile_dir = Path(os.environ.get("TEMP", "/tmp")) / "hashira-desktop-profile"
-
+    sys.path.insert(0, str(REPO_ROOT / "ui" / "web"))
+    sys.path.insert(0, str(REPO_ROOT))
     try:
-        if browser_bin:
-            print(f"[*] Launching dedicated window using native WebView ({Path(browser_bin).name})...")
-            cmd = [
-                browser_bin,
-                f"--app={url}",
-                "--window-size=1440,900",
-                f"--user-data-dir={profile_dir}"
-            ]
-            subprocess.run(cmd)
-        else:
-            print(f"[*] Opening desktop interface in default browser: {url}")
-            webbrowser.open(url)
-            proc.wait()
-    except KeyboardInterrupt:
-        print("\n[*] Exiting desktop application...")
-    finally:
-        if proc:
-            proc.terminate()
-            try:
-                proc.wait(timeout=2)
-            except Exception:
-                proc.kill()
+        from ui.web.app import app
+        server_thread = threading.Thread(
+            target=lambda: app.run(host="127.0.0.1", port=port, debug=False, use_reloader=False),
+            daemon=True
+        )
+        server_thread.start()
+        time.sleep(1.0)
+    except Exception as e:
+        print(f"[!] Desktop server start error: {e}")
+
+    # Priority 1: Native Windows pywebview GUI window
+    native_opened = False
+    try:
+        import webview
+        print("[*] Launching native Cyber Hashira GUI Desktop Window (WebView2)...")
+        window = webview.create_window(
+            title="Cyber Hashira — Modular Cybersecurity Workstation",
+            url=url,
+            width=1440,
+            height=900,
+            min_size=(1024, 680),
+            background_color="#0a0e17"
+        )
+        webview.start()
+        native_opened = True
+    except Exception as exc:
+        print(f"[*] pywebview note: {exc}. Using standalone browser window mode...")
+
+    # Priority 2 Fallback: Edge or Chrome App Mode
+    if not native_opened:
+        edge_paths = [
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        ]
+        chrome_paths = [
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        ]
+        browser_bin = next((p for p in edge_paths + chrome_paths if os.path.isfile(p)), None)
+        profile_dir = Path(os.environ.get("TEMP", "/tmp")) / "hashira-desktop-profile"
+
+        try:
+            if browser_bin:
+                print(f"[*] Launching dedicated window using native WebView ({Path(browser_bin).name})...")
+                cmd = [
+                    browser_bin,
+                    f"--app={url}",
+                    "--window-size=1440,900",
+                    f"--user-data-dir={profile_dir}"
+                ]
+                subprocess.Popen(cmd)
+            else:
+                print(f"[*] Opening desktop interface in default browser: {url}")
+                webbrowser.open(url)
+
+            print("[*] Cyber Hashira Workstation is active. Press Ctrl+C in this console to exit.")
+            while True:
+                time.sleep(1)
+        except KeyboardInterrupt:
+            print("\n[*] Exiting desktop application...")
 
 
 def cmd_matrix(args):

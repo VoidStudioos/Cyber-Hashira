@@ -16,6 +16,9 @@ $StartMenuDir = Join-Path ([System.Environment]::GetFolderPath([System.Environme
 Write-Host "[*] Source Repository : $SourceDir" -ForegroundColor Yellow
 Write-Host "[*] Target Directory  : $InstallDir" -ForegroundColor Yellow
 
+# 0. Gracefully stop any running instances to avoid file lock
+Get-Process "cyber-hashira" -ErrorAction SilentlyContinue | Stop-Process -Force
+
 # 1. Check or locate binary
 $SourceExe = Join-Path $SourceDir "cyber-hashira.exe"
 if (-not (Test-Path $SourceExe)) {
@@ -47,6 +50,10 @@ Copy-Item -Path (Join-Path $SourceDir "modules") -Destination $InstallDir -Recur
 Write-Host "[*] Copying web dashboards and assets..." -ForegroundColor Gray
 Copy-Item -Path (Join-Path $SourceDir "ui") -Destination $InstallDir -Recurse -Force
 
+if (Test-Path (Join-Path $SourceDir "assets")) {
+    Copy-Item -Path (Join-Path $SourceDir "assets") -Destination $InstallDir -Recurse -Force
+}
+
 Write-Host "[*] Copying documentation and references..." -ForegroundColor Gray
 if (Test-Path (Join-Path $SourceDir "docs")) {
     Copy-Item -Path (Join-Path $SourceDir "docs") -Destination $InstallDir -Recurse -Force
@@ -75,6 +82,10 @@ $Shortcut = $WshShell.CreateShortcut($DesktopShortcutPath)
 $Shortcut.TargetPath = Join-Path $InstallDir "cyber-hashira.exe"
 $Shortcut.WorkingDirectory = $InstallDir
 $Shortcut.Description = "Cyber Hashira - Modular Cybersecurity Workstation"
+$IconFile = Join-Path $InstallDir "assets\cyber_hashira.ico"
+if (Test-Path $IconFile) {
+    $Shortcut.IconLocation = "$IconFile,0"
+}
 $Shortcut.Save()
 Write-Host "    -> $DesktopShortcutPath" -ForegroundColor Green
 
@@ -88,6 +99,9 @@ $StartShortcut = $WshShell.CreateShortcut($StartMenuShortcutPath)
 $StartShortcut.TargetPath = Join-Path $InstallDir "cyber-hashira.exe"
 $StartShortcut.WorkingDirectory = $InstallDir
 $StartShortcut.Description = "Cyber Hashira - Modular Cybersecurity Workstation"
+if (Test-Path $IconFile) {
+    $StartShortcut.IconLocation = "$IconFile,0"
+}
 $StartShortcut.Save()
 Write-Host "    -> $StartMenuShortcutPath" -ForegroundColor Green
 
@@ -116,7 +130,7 @@ if (Test-Path (Join-Path $PSScriptRoot "uninstall_windows.ps1")) {
 Write-Host "========================================================================" -ForegroundColor Green
 Write-Host "INSTALLATION COMPLETED SUCCESSFULLY!" -ForegroundColor Green
 Write-Host "========================================================================" -ForegroundColor Green
-Write-Host "Desktop Icon   : Cyber Hashira" -ForegroundColor White
+Write-Host "Desktop Icon   : Cyber Hashira (with Custom Icon)" -ForegroundColor White
 Write-Host "Start Menu     : Start > Cyber Hashira" -ForegroundColor White
 Write-Host "Terminal CLI   : cyber-hashira.exe --help" -ForegroundColor White
 Write-Host "Installed Path : $InstallDir" -ForegroundColor White
