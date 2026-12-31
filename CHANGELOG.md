@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Changed
+- Polished `README.md` for conciseness and added automated tag-based release workflow (`.github/workflows/release.yml`) with `SHA256SUMS.txt`.
+
+## [1.5.0] - 2026-12-11
+
+### Added
+- Workspaces, one-click HackerOne/Bugcrowd/HTML/SARIF reports, HTTPS Proxy Root CA, and 260/260 Gate 6 regression fixtures.
+
+---
+
 ## [1.4.0] - 2026-12-11
 
 ### 🚀 Added
