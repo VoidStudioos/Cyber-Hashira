@@ -45,7 +45,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install Python Test Dependencies
-        run: python -m pip install --upgrade pip pytest bcrypt flask flask-cors requests cryptography
+        run: python -m pip install --upgrade pip pytest bcrypt beautifulsoup4 flask flask-cors requests cryptography
 
       - name: Install Frontend Dependencies
         run: |
