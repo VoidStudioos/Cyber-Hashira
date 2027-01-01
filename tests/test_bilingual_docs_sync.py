@@ -55,9 +55,11 @@ def test_bilingual_module_count_sync():
     with open(fa_path, "r", encoding="utf-8") as f:
         fa_text = f.read()
 
-    # Extract module count from badges or title
+    # Extract module count from badge or prose in README.md
     m_en = re.search(r"Modules-(\d+)-", en_text)
-    assert m_en, "Could not find 'Modules-<count>-' badge in README.md"
+    if not m_en:
+        m_en = re.search(r"(\d+)\s+(?:security|certified)\s+modules", en_text, re.IGNORECASE)
+    assert m_en, "Could not find module count in README.md"
     count_en = int(m_en.group(1))
 
     # Extract module count from badge or title in README.fa.md

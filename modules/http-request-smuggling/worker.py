@@ -160,8 +160,14 @@ def handle_run_task(payload: dict):
     target = payload.get("target") or payload.get("options", {}).get("target", "")
     scope = payload.get("scope", {})
     options = payload.get("options", {})
+    scope_approved = payload.get("scope_approved", None)
+    authorized_targets = payload.get("authorized_targets") or options.get("authorized_targets") or []
 
-    if not validate_scope(target, scope):
+    effective_scope = dict(scope) if isinstance(scope, dict) else {}
+    if authorized_targets and not effective_scope.get("targets"):
+        effective_scope["targets"] = authorized_targets
+
+    if scope_approved is False or not validate_scope(target, effective_scope):
         err_resp = {
             "type": "Error",
             "payload": {

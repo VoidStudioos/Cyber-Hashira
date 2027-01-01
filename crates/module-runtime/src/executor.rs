@@ -1,5 +1,5 @@
 use cyber_hashira_plugin_sdk::{HostRequest, ModuleManifest, ModuleResponse};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
 use thiserror::Error;

@@ -2,7 +2,6 @@ use crate::db::{Database, DbError};
 use chrono::{DateTime, Utc};
 use cyber_hashira_plugin_sdk::{Finding, FindingStatus, Severity};
 use rusqlite::params;
-use std::str::FromStr;
 
 pub struct FindingManager {
     db: Database,

@@ -263,8 +263,10 @@ impl ModuleInstaller {
 
     pub fn uninstall_module(&self, module_id: &str) -> Result<(), InstallError> {
         let conn = self.db.get_connection();
-        let mut stmt = conn.prepare("SELECT install_path FROM installed_modules WHERE id = ?1")?;
-        let install_path: Option<String> = stmt.query_row(params![module_id], |row| row.get(0)).ok();
+        let install_path: Option<String> = {
+            let mut stmt = conn.prepare("SELECT install_path FROM installed_modules WHERE id = ?1")?;
+            stmt.query_row(params![module_id], |row| row.get(0)).ok()
+        };
 
         if let Some(path) = install_path {
             let p = PathBuf::from(path);
