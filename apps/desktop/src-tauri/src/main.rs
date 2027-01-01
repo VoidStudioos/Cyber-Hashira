@@ -6,10 +6,10 @@ use cyber_hashira_core::projects::{Project, ProjectManager, Target};
 use cyber_hashira_core::findings::FindingManager;
 use cyber_hashira_core::audit::AuditManager;
 use cyber_hashira_module_runtime::installer::{InstalledModuleInfo, ModuleInstaller};
-use cyber_hashira_module_runtime::registry::{RegistryCatalog, RegistryClient};
+use cyber_hashira_module_runtime::registry::RegistryClient;
 use cyber_hashira_module_runtime::executor::ModuleExecutor;
 use cyber_hashira_plugin_sdk::{AuditLogEntry, Finding, ModuleManifest, ModuleResponse};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -237,7 +237,7 @@ async fn run_module_task(
     state: State<'_, Arc<Mutex<AppState>>>,
 ) -> Result<ModuleResponse, String> {
     // 1. Mandatory Scope Check
-    let (module_path, guard) = {
+    let (module_path, _guard) = {
         let app = state.lock().map_err(|e| e.to_string())?;
         let guard = app.project_mgr.get_scope_guard(&project_id).map_err(|e| e.to_string())?;
         guard.validate_target(&target).map_err(|e| format!("SCOPE REJECTION: {}", e))?;

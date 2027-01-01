@@ -45,6 +45,7 @@ pub struct InstalledModuleInfo {
     pub permissions: Vec<String>,
 }
 
+#[derive(Clone)]
 pub struct ModuleInstaller {
     modules_root: PathBuf,
     db: Database,
